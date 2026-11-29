@@ -66,7 +66,7 @@ describe("youtube chorus extension", () => {
     ).rejects.toThrow(/No manifest\.json found/);
   });
 
-  it("captures into canonical layout and keeps derived manifest paths valid", async () => {
+  it.each(["manual", "original-track fallback"] as const)("captures into canonical layout via %s", async (scenario) => {
     tempDir = await mkdtemp(join(tmpdir(), "yt-chorus-test-"));
     vi.stubEnv("YOUTUBE_API_KEY", "test-key");
 
@@ -130,9 +130,14 @@ describe("youtube chorus extension", () => {
       const outputTemplate = args[args.indexOf("--output") + 1];
       const outputDir = outputTemplate.replace("/%(id)s.%(language)s.%(ext)s", "");
       await mkdir(outputDir, { recursive: true });
-      if (args.includes("--write-subs")) {
+      const auto = args.includes("--write-auto-subs");
+      const original = args[args.indexOf("--sub-langs") + 1] === "en-orig";
+      if (scenario === "original-track fallback" && auto && !original) {
+        return { code: 1, stdout: "", stderr: "HTTP Error 429: Too Many Requests", killed: false };
+      }
+      if (scenario === "manual" ? !auto : auto && original) {
         await writeFile(
-          join(outputDir, "dQw4w9WgXcQ.en.json3"),
+          join(outputDir, `dQw4w9WgXcQ.${original ? "en-orig" : "en"}.json3`),
           JSON.stringify({ events: [{ tStartMs: 0, dDurationMs: 1000, segs: [{ utf8: "Hello" }] }] }),
           "utf8"
         );
@@ -160,8 +165,13 @@ describe("youtube chorus extension", () => {
     await expect(access(join(captureDir, "transcript.segments.jsonl"))).resolves.toBeUndefined();
     await expect(access(join(captureDir, "comments.scored.jsonl"))).resolves.toBeUndefined();
     await expect(access(join(captureDir, "raw", "transcript.txt"))).resolves.toBeUndefined();
-    await expect(access(join(captureDir, "raw", "dQw4w9WgXcQ.en.json3"))).resolves.toBeUndefined();
-    await expect(access(join(captureDir, "dQw4w9WgXcQ.en.json3"))).rejects.toThrow();
+    if (scenario === "original-track fallback") {
+      expect(manifest.stats.warnings.join(" ")).toContain("429");
+      expect(await readFile(join(captureDir, "transcript.normalized.txt"), "utf8")).toContain("Hello");
+    }
+    const captionName = `dQw4w9WgXcQ.${scenario === "manual" ? "en" : "en-orig"}.json3`;
+    await expect(access(join(captureDir, "raw", captionName))).resolves.toBeUndefined();
+    await expect(access(join(captureDir, captionName))).rejects.toThrow();
     await expect(access(manifest.derived.files.transcript_normalized)).resolves.toBeUndefined();
     expect(manifest.derived.files.transcript_normalized).toBe(join(captureDir, "transcript.normalized.txt"));
   });

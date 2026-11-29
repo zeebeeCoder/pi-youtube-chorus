@@ -53,11 +53,12 @@ describe("native extractor pure core", () => {
       outputDir: "/tmp/capture",
     });
 
-    expect(plan.map((step) => step.phase)).toEqual(["manual", "automatic", "manual", "automatic"]);
+    expect(plan.map((step) => step.phase)).toEqual(["manual", "automatic", "automatic", "manual", "automatic"]);
     expect(plan[0].args).toContain("--write-subs");
     expect(plan[1].args).toContain("--write-auto-subs");
     expect(plan[0].args).toContain("en,en-US,en-GB");
-    expect(plan[2].args).toContain("en.*,en");
+    expect(plan[2].args).toContain("en-orig");
+    expect(plan[3].args).toContain("en.*,en");
     expect(plan[0].args).toContain("json3/vtt");
     expect(plan[0].args).toContain("/tmp/capture/%(id)s.%(language)s.%(ext)s");
   });

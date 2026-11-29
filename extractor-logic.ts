@@ -254,6 +254,16 @@ export function buildYtDlpTranscriptPlan(options: YtDlpTranscriptPlanOptions): Y
       languages: preferredLanguages,
       formats,
     }),
+    // A grouped request can fail on translated `en` before reaching `en-orig`.
+    ...(widenedLanguages.some((pattern) => langMatchesPattern("en-orig", pattern))
+      ? [buildYtDlpTranscriptInvocation({
+          videoUrl: options.videoUrl,
+          outputDir: options.outputDir,
+          phase: "automatic",
+          languages: ["en-orig"],
+          formats,
+        })]
+      : []),
     buildYtDlpTranscriptInvocation({
       videoUrl: options.videoUrl,
       outputDir: options.outputDir,
